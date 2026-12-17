@@ -1,0 +1,6 @@
+comment = 'heixiong (台灣黑熊): zero-unnest bivariate array correlation, regression, vector similarity, two-sample tests and outlier detection for PostgreSQL'
+default_version = '@CARGO_VERSION@'
+module_pathname = '$libdir/heixiong'
+relocatable = true
+superuser = true
+trusted = false
