@@ -93,6 +93,13 @@ cargo pgrx package --pg-config /usr/pgsql-19/bin/pg_config
 # Copy packaged .so, .control, and .sql files into your PostgreSQL 19 lib/ and share/extension/ directories
 ```
 
+## Changes in 0.1.1 / Known Issues
+
+- **Fixed:** `heixiong_kendall` treated `-0.0` and `+0.0` as different values when sorting pairs, so inputs
+  containing both could return a wrong tau-b (for example `-1` instead of `-0.9128709291752769`).
+  0.1.1 sorts with IEEE-754 ordering, where `-0.0 = +0.0`. See [CHANGELOG.md](CHANGELOG.md).
+- Upgrade from 0.1.0: `ALTER EXTENSION heixiong UPDATE TO '0.1.1';`
+
 ## Taiwan Wildlife PostgreSQL 19 Extension Family
 - **[yunbao（雲豹）](https://github.com/bunko666-cloud/yunbao)** — Time-series, state duration, ASOF join & 64-bit monotonic counter analysis
 - **[shihu（石虎）](https://github.com/bunko666-cloud/shihu)** — Zero-unnest univariate array statistics, percentiles, histograms & modes

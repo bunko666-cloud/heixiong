@@ -68,11 +68,23 @@ pub fn pearson_corr(x: &[f64], y: &[f64]) -> Option<f64> {
     Some((sxy / denom).clamp(-1.0, 1.0))
 }
 
+/// Total order on finite f64 that treats -0.0 and +0.0 as equal.
+/// `f64::total_cmp` orders -0.0 strictly before +0.0, while IEEE-754 `==`
+/// treats them as equal. Mixing the two made Kendall tau-b sort a (-0, y)
+/// pair before a (+0, y') pair with y > y', so the tie block was not sorted
+/// by ascending y and a spurious inversion was counted. Using IEEE ordering
+/// keeps sorting and tie detection consistent (-0 == 0). Inputs are checked
+/// to be finite, so `partial_cmp` never returns None.
+#[inline]
+fn cmp_f64(a: f64, b: f64) -> core::cmp::Ordering {
+    a.partial_cmp(&b).unwrap_or(core::cmp::Ordering::Equal)
+}
+
 /// Compute 1-based average ranks (handling ties identically to R rank() / scipy.stats.rankdata()).
 fn average_ranks(vals: &[f64]) -> Vec<f64> {
     let n = vals.len();
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_unstable_by(|&a, &b| vals[a].total_cmp(&vals[b]));
+    order.sort_unstable_by(|&a, &b| cmp_f64(vals[a], vals[b]));
     let mut ranks = vec![0.0f64; n];
     let mut i = 0;
     while i < n {
@@ -108,7 +120,7 @@ pub fn kendall_tau_b(x: &[f64], y: &[f64]) -> Option<f64> {
 
     // Sort pairs by (x, y)
     let mut pairs: Vec<(f64, f64)> = x.iter().copied().zip(y.iter().copied()).collect();
-    pairs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+    pairs.sort_unstable_by(|a, b| cmp_f64(a.0, b.0).then_with(|| cmp_f64(a.1, b.1)));
 
     // Count ties in x (n1) and joint ties in (x, y) (n3)
     let mut n1: u64 = 0;
@@ -481,7 +493,7 @@ pub fn mann_whitney_u(a: &[f64], b: &[f64]) -> MannWhitneyResult {
     let mut combined: Vec<(f64, bool)> = Vec::with_capacity(total);
     for &v in a { combined.push((v, true)); }
     for &v in b { combined.push((v, false)); }
-    combined.sort_unstable_by(|x, y| x.0.total_cmp(&y.0));
+    combined.sort_unstable_by(|x, y| cmp_f64(x.0, y.0));
 
     let mut r1 = 0.0f64;
     let mut tie_term = 0.0f64;
@@ -572,7 +584,7 @@ pub fn outliers_iqr(vals: &[Option<f64>], k: f64) -> Vec<(i32, f64, String)> {
     }
     let mut sorted: Vec<f64> = vals.iter().filter_map(|&v| v).collect();
     if sorted.len() < 4 { return Vec::new(); }
-    sorted.sort_unstable_by(|a, b| a.total_cmp(b));
+    sorted.sort_unstable_by(|a, b| cmp_f64(*a, *b));
     let q1 = quantile_sorted(&sorted, 0.25);
     let q3 = quantile_sorted(&sorted, 0.75);
     let iqr = q3 - q1;
@@ -604,10 +616,10 @@ pub fn outliers_mad(vals: &[Option<f64>], threshold: f64) -> Vec<(i32, f64, f64)
     }
     let mut sorted: Vec<f64> = vals.iter().filter_map(|&v| v).collect();
     if sorted.len() < 3 { return Vec::new(); }
-    sorted.sort_unstable_by(|a, b| a.total_cmp(b));
+    sorted.sort_unstable_by(|a, b| cmp_f64(*a, *b));
     let med = quantile_sorted(&sorted, 0.5);
     let mut devs: Vec<f64> = sorted.iter().map(|&x| (x - med).abs()).collect();
-    devs.sort_unstable_by(|a, b| a.total_cmp(b));
+    devs.sort_unstable_by(|a, b| cmp_f64(*a, *b));
     let mad = quantile_sorted(&devs, 0.5);
     if mad == 0.0 || !mad.is_finite() {
         return Vec::new();
